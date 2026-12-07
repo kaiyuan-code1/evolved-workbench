@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>项目生长树 · R2P 工作台</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <link rel="stylesheet" href="/assets/coverage-workspace.css">
+  <link rel="stylesheet" href="/assets/coverage-map.css">
+  <script type="module" src="/assets/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#workbench">跳到项目内容</a>
+  <aside class="sidebar" id="workbench-sidebar" aria-label="工作空间">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">⌘</span>
+      <div><strong>R2P</strong><span>项目工作台</span></div>
+    </div>
+    <div class="workspace-mark">工作空间 <span>LOCAL</span></div>
+    <div class="sidebar-heading"><h2>项目</h2><span id="project-count"></span></div>
+    <nav id="projects" aria-label="项目列表"></nav>
+    <p class="sidebar-note">本机工作空间</p>
+  </aside>
+
+  <main id="workbench">
+    <header class="topbar">
+      <span class="workspace-breadcrumb">工作空间 <span class="breadcrumb-divider">/</span> 项目生长树</span>
+      <span class="map-workbench-brand"><strong>R2P</strong> 工作台</span>
+      <div class="topbar-actions">
+        <span class="read-only">只读验收</span>
+        <button id="map-context-toggle" class="quiet-button" type="button" aria-expanded="false"
+          aria-controls="workbench-sidebar project-context iteration-context">项目与迭代</button>
+      </div>
+    </header>
+    <div class="content">
+      <section class="project-heading" id="project-context" aria-labelledby="project-title">
+        <div>
+          <p class="eyebrow">PROJECT TREE <span id="project-code" hidden></span></p>
+          <h1 id="project-title">项目生长树</h1>
+          <p id="project-meta" class="muted"></p>
+        </div>
+        <div class="project-overview">
+          <div id="project-summary" class="project-summary" hidden></div>
+          <div id="project-actions" class="actions" hidden>
+            <button type="button" id="refresh" class="quiet-button">刷新记录</button>
+            <a id="received-link" class="quiet-link" href="#received">当前晚到结果</a>
+          </div>
+        </div>
+      </section>
+
+      <p id="load-status" class="notice" role="status">正在读取项目…</p>
+
+      <div id="project-view" hidden>
+        <div id="coverage-switch" class="coverage-switch" role="group" aria-label="Spec 视图">
+          <button type="button" class="quiet-button" id="show-coverage" aria-pressed="true">覆盖总览</button>
+          <button type="button" class="quiet-button" id="show-canvas" aria-pressed="false">项目画布</button>
+        </div>
+        <nav id="stages" class="stages" role="tablist" aria-label="项目阶段" hidden></nav>
+        <section class="iteration-bar" id="iteration-context" aria-labelledby="iteration-heading">
+          <div class="iteration-label">
+            <h2 id="iteration-heading">查看迭代</h2>
+            <p id="snapshot-summary" class="muted"></p>
+          </div>
+          <div id="iterations" class="iterations" aria-label="选择迭代"></div>
+          <button type="button" id="highlight" class="quiet-button" aria-pressed="false">突出本轮 AC</button>
+        </section>
+        <section id="coverage-overview" aria-labelledby="coverage-title" hidden>
+          <header class="coverage-heading">
+            <div>
+              <p id="coverage-scope" class="scope-label"></p>
+              <h2 id="coverage-title" tabindex="-1">需求覆盖总览</h2>
+              <p id="coverage-counts"></p>
+            </div>
+            <p id="coverage-phase" class="coverage-phase" hidden></p>
+          </header>
+          <div class="review-layout">
+            <section class="review-tree" aria-labelledby="review-tree-title">
+              <header class="review-tree-header">
+                <h3 id="review-tree-title">需求关系图</h3>
+                <div class="review-tree-actions">
+                  <button id="map-agents-toggle" class="quiet-button" type="button" aria-expanded="false"
+                    aria-controls="map-agents-panel" hidden>执行者</button>
+                  <button id="map-checks-toggle" class="quiet-button" type="button" aria-expanded="false"
+                    aria-controls="review-side">覆盖检查</button>
+                  <div id="coverage-view-switch" role="group" aria-label="功能展示方式" hidden>
+                    <button id="show-coverage-map" type="button" class="quiet-button" aria-pressed="false">星图</button>
+                    <button id="show-coverage-outline" type="button" class="quiet-button" aria-pressed="true">大纲</button>
+                  </div>
+                </div>
+              </header>
+              <div id="coverage-controls" class="coverage-controls" hidden>
+                <label>查功能或 AC<input id="coverage-search" type="search" autocomplete="off" placeholder="输入功能名、关键词或 AC 编号"></label>
+                <label>覆盖筛选<select id="coverage-filter">
+                  <option value="all">全部</option>
+                  <option value="no-ac">无验收标准</option>
+                  <option value="test-attention">实测需关注</option>
+                  <option value="normal-only">仅列正常场景</option>
+                </select></label>
+                <button type="button" id="expand-coverage">展开全部</button>
+              </div>
+              <p id="coverage-status" class="subtle" role="status"></p>
+              <p id="coverage-review-note" hidden>「仅列正常」供人工判断是否需要补充异常场景。</p>
+              <section id="coverage-map" class="coverage-map" aria-label="Spec、功能与验收标准的关系图" hidden>
+                <div class="map-navigation">
+                  <nav id="map-trail" class="map-trail" aria-label="当前需求路径"></nav>
+                  <button id="map-back" class="quiet-button" type="button" disabled>返回上一级</button>
+                  <button id="map-reset" class="quiet-button" type="button" disabled>返回全图</button>
+                </div>
+                <div class="map-scroll" tabindex="0" role="region" aria-label="关系图节点区域">
+                  <div class="map-plot" id="map-plot">
+                    <canvas class="map-lines" aria-hidden="true"></canvas>
+                    <div id="map-nodes"></div>
+                  </div>
+                </div>
+                <footer class="map-legend" aria-label="关系图图例">
+                  <span><i class="map-key-node" aria-hidden="true"></i>正常 AC</span>
+                  <span><i class="map-key-exception" aria-hidden="true"></i>异常 AC</span>
+                  <span><i class="map-key-shared" aria-hidden="true"></i>共享 AC</span>
+                  <span class="map-activity-legend" id="map-activity-legend" hidden>
+                    <span><i data-activity-light="silver" aria-hidden="true"></i>正在执行</span>
+                    <span><i data-activity-light="gold" aria-hidden="true"></i>已通过</span>
+                    <span><i data-activity-light="red" aria-hidden="true"></i>失败或阻塞</span>
+                    <span><i data-activity-light="dim" aria-hidden="true"></i>未确认</span>
+                  </span>
+                  <span id="map-activity-status" role="status" hidden></span>
+                </footer>
+              </section>
+              <ul id="coverage-tree" class="coverage-tree" aria-label="需求功能和验收标准"></ul>
+              <aside id="map-agents-panel" class="map-agents-panel" aria-labelledby="map-agents-title" hidden>
+                <header class="map-agents-heading">
+                  <h4 id="map-agents-title" tabindex="-1">当前执行者</h4>
+                  <button id="map-agents-close" class="quiet-button" type="button" aria-label="关闭当前执行者">关闭</button>
+                </header>
+                <div id="map-agents-body"></div>
+              </aside>
+            </section>
+            <aside class="review-side" id="review-side" aria-labelledby="review-side-title">
+              <div class="review-side-header">
+                <h3 id="review-side-title" tabindex="-1">覆盖检查</h3>
+                <button type="button" id="show-review-checks" class="quiet-button" hidden>返回检查</button>
+              </div>
+              <div id="review-side-body"></div>
+            </aside>
+          </div>
+        </section>
+        <div class="change-bar" hidden>
+          <section id="change-summary" class="change-summary" aria-label="本轮变化"></section>
+          <button type="button" id="output-documents" class="quiet-button" aria-controls="detail-drawer" disabled>产出文档</button>
+        </div>
+
+        <section id="received" class="pane received" tabindex="-1" aria-labelledby="received-title" hidden>
+          <div class="pane-heading">
+            <h2 id="received-title">当前晚到结果</h2>
+            <button type="button" id="close-received" class="quiet-button">关闭晚到结果</button>
+          </div>
+          <div id="received-body" class="pane-body"></div>
+        </section>
+
+        <section class="workspace" aria-labelledby="canvas-title" hidden>
+          <div class="canvas-toolbar">
+            <h2><span class="tree-icon" aria-hidden="true">⌁</span> <span id="canvas-title">需求树</span>
+              <span id="node-count" class="muted"></span></h2>
+            <div id="branch-filters" class="branch-filters" aria-label="分支类型"></div>
+            <div class="canvas-actions">
+              <div class="search-wrap">
+                <input id="search" type="search" autocomplete="off" placeholder="搜索功能、文档、用例…" aria-label="搜索当前树" aria-controls="search-results">
+                <div id="search-results" class="search-results" aria-label="搜索结果" hidden></div>
+              </div>
+              <button type="button" id="toggle-branches" class="quiet-button icon-button" aria-label="收起分支" aria-pressed="false" title="收起分支">⊟</button>
+            </div>
+          </div>
+          <div id="viewport" class="viewport" tabindex="0" role="region" aria-label="项目树画布，可拖动空白处，使用底部按钮缩放">
+            <div id="world" class="world">
+              <div id="canvas-layer" class="canvas-layer">
+                <svg id="connections" aria-hidden="true"></svg>
+                <div id="tree" class="tree" aria-label="功能卡片"></div>
+              </div>
+            </div>
+            <div id="canvas-empty" class="canvas-empty" hidden></div>
+          </div>
+          <div class="canvas-bottom">
+            <label class="canvas-size-label">画布
+              <select id="canvas-size" aria-label="画布大小">
+                <option value="normal">普通</option>
+                <option value="half">半屏</option>
+                <option value="full">全屏</option>
+              </select>
+            </label>
+            <span class="canvas-help">拖动空白处平移 · 点击卡片查看详情</span>
+            <div class="zoom-controls" aria-label="画布缩放">
+              <button type="button" id="zoom-out" aria-label="缩小">−</button>
+              <output id="zoom-label" aria-live="polite">100%</output>
+              <button type="button" id="zoom-in" aria-label="放大">+</button>
+              <button type="button" id="fit">适应画布</button>
+            </div>
+          </div>
+          <div class="canvas-legend" aria-label="图例">
+            <span><i data-tone="0"></i>第 1 轮</span><span><i data-tone="1"></i>第 2 轮</span><span><i data-tone="2"></i>第 3 轮</span>
+            <span class="legend-lines">━ 业务主干 <span>┄ 附属分支与阶段卡</span></span>
+          </div>
+          <aside id="detail-drawer" class="detail-drawer" aria-labelledby="detail-title" hidden>
+            <div class="drawer-heading">
+              <h2 id="detail-title">功能详情</h2>
+              <button type="button" id="close-detail" class="quiet-button" aria-label="关闭详情">关闭</button>
+            </div>
+            <div id="drawer-views" class="drawer-views">
+              <button type="button" data-drawer-view="stage" class="quiet-button" aria-pressed="true">当前阶段</button>
+              <button type="button" data-drawer-view="history" class="quiet-button" aria-pressed="false">变更与历史</button>
+            </div>
+            <div id="drawer-scroll" class="drawer-scroll">
+              <div id="detail" class="pane-body" role="tabpanel" tabindex="0"></div>
+            </div>
+          </aside>
+        </section>
+      </div>
+      <footer class="workbench-footer">只读预览 · 功能、版本和原件来自登记记录</footer>
+    </div>
+  </main>
+  <dialog id="artifact" class="artifact-preview" aria-labelledby="artifact-title">
+    <header class="block-heading">
+      <h2 id="artifact-title">原件</h2>
+      <button type="button" id="close-artifact" class="quiet-button" autofocus>关闭原件</button>
+    </header>
+    <div id="artifact-body" role="region" aria-label="文档正文" tabindex="0"></div>
+  </dialog>
+  <noscript><p class="notice">启用 JavaScript 后可读取本机工作台记录。</p></noscript>
+</body>
+</html>

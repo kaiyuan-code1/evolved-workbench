@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "evolved-workbench"
+version = "0.1.0"
+description = "A local, human-readable workbench for requirement-to-product delivery."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+images = ["Pillow==12.3.0"]
+
+[project.scripts]
+evolved-workbench = "standalone_workbench.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["standalone_workbench"]
+namespaces = false
+
+[tool.setuptools.package-data]
+standalone_workbench = ["web/*.html", "web/*.css", "web/*.js", "web/*.json", "*.js", "*.cjs", "*.md", "*.txt"]

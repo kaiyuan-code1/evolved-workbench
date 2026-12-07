@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AC 交付追溯 · R2P 工作台</title>
+  <link rel="stylesheet" href="/assets/trace.css">
+  <script type="module" src="/assets/trace.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到验收内容</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="home" href="/">R2P 工作台</a>
+      <span class="location">验收观测</span>
+      <span class="read-only">只读验收</span>
+    </div>
+  </header>
+  <main id="main">
+    <nav class="scope-panel" aria-label="选择验收标准">
+      <label class="collection-label">验收范围<select id="collection">
+        <option value="">选择范围</option>
+      </select></label>
+      <a id="overview-link" class="overview-link" href="/trace" hidden>返回需求覆盖总览</a>
+      <details id="scope-custom">
+        <summary>按项目或编号打开</summary>
+        <form id="scope-form">
+          <label>项目<input name="project" id="project" list="projects" required maxlength="128" autocomplete="off"></label>
+          <label>Spec<input name="spec" id="spec" list="specs" required maxlength="128" autocomplete="off"></label>
+          <label>验收标准（可选）<input name="ac" id="ac" list="acs" maxlength="128" autocomplete="off"></label>
+          <button class="primary" type="submit">打开</button>
+        </form>
+        <datalist id="projects"></datalist>
+        <datalist id="specs"></datalist>
+        <datalist id="acs"></datalist>
+      </details>
+    </nav>
+    <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+    <section id="coverage-overview" aria-labelledby="coverage-title" hidden>
+      <header class="coverage-heading">
+        <p id="coverage-scope" class="scope-label"></p>
+        <h1 id="coverage-title" tabindex="-1">需求覆盖总览</h1>
+        <p id="coverage-counts"></p>
+      </header>
+      <div id="coverage-controls" class="coverage-controls" hidden>
+        <label>查功能或 AC<input id="coverage-search" type="search" autocomplete="off"></label>
+        <label>覆盖筛选<select id="coverage-filter">
+          <option value="all">全部</option>
+          <option value="no-ac">无验收标准</option>
+          <option value="test-attention">实测需关注</option>
+          <option value="normal-only">仅列正常场景</option>
+        </select></label>
+        <button type="button" id="expand-coverage">展开全部</button>
+      </div>
+      <p id="coverage-status" class="subtle" role="status"></p>
+      <p id="coverage-review-note" hidden>「仅列正常」提示人工检查场景覆盖，是否需要异常 AC 取决于功能风险。</p>
+      <ul id="coverage-tree" class="coverage-tree" aria-label="需求功能和验收标准"></ul>
+    </section>
+    <section id="trace-view" aria-labelledby="trace-title" hidden>
+      <header class="trace-bar">
+        <div>
+          <p id="scope-label" class="scope-label"></p>
+          <h1 id="trace-title" tabindex="-1"></h1>
+        </div>
+      </header>
+      <section id="answer" aria-label="验收结论"></section>
+      <section id="activity" aria-label="关键过程" hidden></section>
+      <details id="criterion-panel" class="drawer" hidden>
+        <summary>验收判据</summary>
+        <div id="criterion-content"></div>
+      </details>
+      <details id="decision-panel" class="drawer" hidden>
+        <summary>设计与实现</summary>
+        <div id="decision-content"></div>
+      </details>
+      <details id="version-panel" class="drawer">
+        <summary>版本与链接</summary>
+        <p id="read-point" class="read-point"></p>
+        <p id="version-selection" class="read-point"></p>
+        <div class="version-tools">
+          <label>版本<select id="version"></select></label>
+          <button id="more-versions" type="button" hidden>更多版本</button>
+          <a id="selected-url" class="text-link" href="/trace">查看本截点链接</a>
+        </div>
+      </details>
+      <details id="graph-panel" class="drawer">
+        <summary>证据链与采集范围</summary>
+        <div id="coverage" hidden></div>
+        <ol id="graph" class="graph" aria-label="验收标准证据链"></ol>
+      </details>
+      <details id="process-panel" class="drawer process">
+        <summary>过程记录</summary>
+        <header>
+          <form id="filter-form">
+            <label>阶段
+              <select name="stage" id="stage">
+                <option value="">全部阶段</option>
+              </select>
+            </label>
+            <label>角色<input name="role" id="role" maxlength="128"></label>
+            <label>Agent<input name="actor" id="actor" maxlength="128"></label>
+            <label>任务<input name="task" id="task" maxlength="128"></label>
+            <button type="submit">筛选</button>
+            <button type="button" id="reset-filters">清除</button>
+          </form>
+        </header>
+        <p id="process-empty" class="notice" hidden></p>
+        <ol id="process-list" class="process-list"></ol>
+        <button id="more-process" type="button" hidden>更多过程记录</button>
+      </details>
+    </section>
+  </main>
+  <dialog id="artifact" aria-labelledby="artifact-title">
+    <header>
+      <h2 id="artifact-title">原件</h2>
+      <button id="close-artifact" type="button" aria-label="关闭原件">关闭</button>
+    </header>
+    <div id="artifact-body" aria-live="polite"></div>
+  </dialog>
+</body>
+</html>

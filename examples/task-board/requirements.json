@@ -1,0 +1,29 @@
+{
+  "author": "demo-author",
+  "title": "示例任务板",
+  "iteration": "第一轮 · 需求拆解",
+  "size": "small",
+  "prd": "prd.md",
+  "sources": {"U1": "request.md"},
+  "features": [
+    {"id": "F-CREATE", "title": "创建任务", "parent": null, "branch": "main", "change": "new"},
+    {"id": "F-COMPLETE", "title": "完成任务", "parent": null, "branch": "main", "change": "new"},
+    {"id": "F-FILTER", "title": "筛选任务", "parent": null, "branch": "main", "change": "new"}
+  ],
+  "items": [
+    {"id": "I1", "source": "U1", "features": ["F-CREATE"], "acs": ["AC-CREATE"], "status": "accepted"},
+    {"id": "I2", "source": "U1", "features": ["F-CREATE"], "acs": ["AC-EMPTY"], "status": "accepted", "branch": "exception"},
+    {"id": "I3", "source": "U1", "features": ["F-COMPLETE"], "acs": ["AC-COMPLETE"], "status": "accepted"},
+    {"id": "I4", "source": "U1", "features": ["F-COMPLETE"], "acs": ["AC-REPEAT"], "status": "accepted", "branch": "exception"},
+    {"id": "I5", "source": "U1", "features": ["F-FILTER"], "acs": ["AC-FILTER"], "status": "accepted"},
+    {"id": "I6", "source": "U1", "features": ["F-FILTER"], "acs": ["AC-NONE"], "status": "accepted", "branch": "exception"}
+  ],
+  "acs": [
+    {"id": "AC-CREATE", "title": "有效标题创建一条待办", "features": ["F-CREATE"], "sources": ["U1"], "given": "当前有两条任务", "when": "提交标题为“准备周报”的新任务", "then": "列表有三条任务，新增项标题相同且状态为待办"},
+    {"id": "AC-EMPTY", "title": "空标题保留原列表", "features": ["F-CREATE"], "sources": ["U1"], "branch": "exception", "related_acs": ["AC-CREATE"], "given": "当前有两条任务", "when": "提交仅含空格的标题", "then": "显示标题必填提示，列表仍为原来的两条任务"},
+    {"id": "AC-COMPLETE", "title": "待办变为已完成", "features": ["F-COMPLETE"], "sources": ["U1"], "given": "任务 A 的状态为待办", "when": "对任务 A 执行完成操作", "then": "任务 A 显示为已完成，其标识和标题保持原值"},
+    {"id": "AC-REPEAT", "title": "重复完成保持同一条结果", "features": ["F-COMPLETE"], "sources": ["U1"], "branch": "exception", "related_acs": ["AC-COMPLETE"], "given": "任务 A 已完成", "when": "再次提交同一任务的完成请求", "then": "任务 A 仍为已完成，列表中该标识恰好出现一次"},
+    {"id": "AC-FILTER", "title": "筛选仅显示对应状态", "features": ["F-FILTER"], "sources": ["U1"], "given": "存在一条待办和两条已完成任务", "when": "选择已完成筛选项", "then": "显示两条已完成任务，任务总数保持三条"},
+    {"id": "AC-NONE", "title": "无匹配时显示空态", "features": ["F-FILTER"], "sources": ["U1"], "branch": "exception", "related_acs": ["AC-FILTER"], "given": "三条任务均为待办", "when": "选择已完成筛选项", "then": "显示暂无已完成任务，切回全部后可看到原三条任务"}
+  ]
+}
