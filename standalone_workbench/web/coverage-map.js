@@ -38,33 +38,125 @@ function summarize(ids, rows) {
   return {light, active: active && (light === "red" || light === "silver")};
 }
 
-function skyLayer(width, height, star) {
-  const sky = document.createElement("canvas");
-  // Only the quiet sky texture is tiled. Data, curves and stars use the actual map coordinates.
-  sky.width = 593;
-  sky.height = 473;
-  const ink = sky.getContext("2d");
-  if (!ink) return () => {};
+function createCosmos(width, height, star) {
   let seed = 32021;
   const random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-  for (let i = 0; i < 172; i++) {
-    const x = random() * sky.width, y = random() * sky.height;
-    const radius = .28 + random() ** 3 * .72;
-    ink.fillStyle = `rgba(193,211,247,${.10 + random() * .37})`;
-    ink.beginPath();
-    ink.arc(x, y, radius, 0, Math.PI * 2);
-    ink.fill();
+  const tones = ["205,222,255", "255,244,224", "218,205,255", "182,232,255"];
+  const count = Math.min(140, Math.max(72, Math.round((width * height) / 9200)));
+  const field = [];
+  for (let i = 0; i < count; i++) {
+    const near = i % 3 === 0;
+    field.push({
+      x: random() * width,
+      y: random() * height,
+      r: near ? .55 + random() ** 2 * 1.05 : .32 + random() ** 3 * .65,
+      alpha: near ? .22 + random() * .38 : .10 + random() * .22,
+      phase: random() * Math.PI * 2,
+      speed: .0007 + random() * .0014,
+      depth: near ? .38 : .15,
+      tone: tones[Math.floor(random() * tones.length)],
+    });
   }
-  return (ctx) => {
-    ctx.fillStyle = ctx.createPattern(sky, "repeat");
+  return (ctx, time, motion, camX, camY) => {
+    const breath = motion ? .5 + .5 * Math.sin(time * .00055) : .5;
+    const gx = star.x + camX * .22, gy = star.y + camY * .22;
+    const primary = ctx.createRadialGradient(gx, gy, 0, gx, gy, Math.min(width * .46, 420));
+    primary.addColorStop(0, `rgba(116,130,235,${.085 + breath * .028})`);
+    primary.addColorStop(.48, `rgba(82,102,196,${.032 + breath * .014})`);
+    primary.addColorStop(1, "rgba(18,28,68,0)");
+    ctx.fillStyle = primary;
     ctx.fillRect(0, 0, width, height);
-    const glow = ctx.createRadialGradient(star.x, star.y, 0, star.x, star.y, Math.min(width * .4, 335));
-    glow.addColorStop(0, "rgba(120,108,203,.087)");
-    glow.addColorStop(.53, "rgba(90,91,170,.035)");
-    glow.addColorStop(1, "rgba(29,44,101,0)");
-    ctx.fillStyle = glow;
+
+    const sx = width * .76 + camX * .14, sy = height * .66 + camY * .14;
+    const secondary = ctx.createRadialGradient(sx, sy, 0, sx, sy, Math.min(width * .38, 340));
+    secondary.addColorStop(0, `rgba(45,152,186,${.05 + (1 - breath) * .022})`);
+    secondary.addColorStop(.55, "rgba(32,78,128,.016)");
+    secondary.addColorStop(1, "rgba(10,18,40,0)");
+    ctx.fillStyle = secondary;
     ctx.fillRect(0, 0, width, height);
+
+    for (const s of field) {
+      const twinkle = motion ? .56 + .44 * Math.sin(time * s.speed + s.phase) : .82;
+      const x = s.x + camX * s.depth;
+      const y = s.y + camY * s.depth;
+      ctx.fillStyle = `rgba(${s.tone},${(s.alpha * twinkle).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(x, y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
   };
+}
+
+function evalCurve(curve, t) {
+  const mt = 1 - t, mt2 = mt * mt, t2 = t * t;
+  const a = mt2 * mt, b = 3 * mt2 * t, c = 3 * mt * t2, d = t2 * t;
+  return {
+    x: a * curve.p0.x + b * curve.cp1.x + c * curve.cp2.x + d * curve.p3.x,
+    y: a * curve.p0.y + b * curve.cp1.y + c * curve.cp2.y + d * curve.p3.y,
+  };
+}
+
+function sampleStroke(curves, t) {
+  if (!curves?.length) return null;
+  if (curves.length === 1) return evalCurve(curves[0], t);
+  const scaled = t * curves.length;
+  const idx = Math.min(curves.length - 1, Math.floor(scaled));
+  return evalCurve(curves[idx], scaled - idx);
+}
+
+function drawObservatoryRing(ctx, point, time, motion, focused) {
+  const inner = focused ? 38 : 28;
+  const outer = focused ? 62 : 46;
+  const spinA = motion ? time * .00018 : .35;
+  const spinB = motion ? -time * .00011 : -.42;
+  ctx.save();
+  ctx.translate(point.x, point.y);
+  ctx.lineWidth = .85;
+
+  // Inner broken orbital arc
+  ctx.strokeStyle = "rgba(182, 206, 255, 0.16)";
+  for (let i = 0; i < 3; i++) {
+    const start = spinA + (i * Math.PI * 2) / 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, inner, start, start + Math.PI * .44);
+    ctx.stroke();
+  }
+
+  // Outer fine orbital ring with cardinal ticks
+  ctx.strokeStyle = "rgba(154, 186, 255, 0.085)";
+  ctx.beginPath();
+  ctx.arc(0, 0, outer, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = "rgba(196, 218, 255, 0.22)";
+  for (let i = 0; i < 4; i++) {
+    const a = spinB + (i * Math.PI) / 2;
+    const c = Math.cos(a), s = Math.sin(a);
+    ctx.beginPath();
+    ctx.moveTo(c * (outer - 3.5), s * (outer - 3.5));
+    ctx.lineTo(c * (outer + 3.5), s * (outer + 3.5));
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawHoverReticle(ctx, point, color, weight, time, motion) {
+  if (weight <= .02) return;
+  const r = 13 + (1 - weight) * 7;
+  const rot = motion ? time * .0009 : 0;
+  ctx.save();
+  ctx.translate(point.x, point.y);
+  ctx.rotate(rot);
+  ctx.globalAlpha = weight * .68;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.1;
+  for (let i = 0; i < 4; i++) {
+    const start = (i * Math.PI) / 2 + .24;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, start, start + .46);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 export function createCoverageMap({$, element, onFeature, onAC, onRoot, onReset}) {
@@ -81,6 +173,7 @@ export function createCoverageMap({$, element, onFeature, onAC, onRoot, onReset}
   let strokeActivity = new WeakMap(), animationTimer, placed;
   let axes = new Map(), labelCutouts = null;
   let hovered = null, keyboard = null, projected, projectedFrom;
+  let hoverWeights = new Map(), inspectMix = 0, ripples = [];
   const camera = {x: 0, y: 0, targetX: 0, targetY: 0};
 
   function redraw() {
@@ -167,6 +260,12 @@ export function createCoverageMap({$, element, onFeature, onAC, onRoot, onReset}
   }
 
   function activate(node) {
+    const pt = placed?.get(node) || positions?.get(node);
+    if (pt && !motionPreference.matches) {
+      ripples.push({x: pt.x, y: pt.y, start: performance.now(), color: node.color || "#9aa8ff"});
+      if (ripples.length > 6) ripples.shift();
+      redraw();
+    }
     if (node.kind === "root") onRoot();
     else if (node.kind === "feature") onFeature(node.id);
     else {
@@ -316,9 +415,9 @@ export function createCoverageMap({$, element, onFeature, onAC, onRoot, onReset}
     if (!positions) return;
     let pos = positions;
     let progress = 1;
-    if (transition && !motionPreference.matches) progress = Math.min(1, (time - transition.start) / 430);
+    if (transition && !motionPreference.matches) progress = Math.min(1, (time - transition.start) / 480);
     if (transition && progress < 1) {
-      const t = 1 - (1 - Math.max(0, progress)) ** 3;
+      const t = 1 - (1 - Math.max(0, progress)) ** 4;
       pos = new Map();
       for (const [node, target] of positions) {
         const start = transition.from.get(node);
@@ -330,13 +429,14 @@ export function createCoverageMap({$, element, onFeature, onAC, onRoot, onReset}
       transition = null;
     }
     const canAnimate = !motionPreference.matches && !document.hidden;
-    const parallax = canAnimate && desktop.matches && view.mode === "overview" && pos.size <= 160;
+    const ambientLive = canAnimate && pos.size <= 160;
+    const parallax = ambientLive && desktop.matches && view.mode === "overview";
     const oldX = camera.x, oldY = camera.y;
     if (parallax) {
-      camera.x += (camera.targetX - camera.x) * .36;
-      camera.y += (camera.targetY - camera.y) * .36;
-      if (Math.abs(camera.targetX - camera.x) < .08) camera.x = camera.targetX;
-      if (Math.abs(camera.targetY - camera.y) < .08) camera.y = camera.targetY;
+      camera.x += (camera.targetX - camera.x) * .12;
+      camera.y += (camera.targetY - camera.y) * .12;
+      if (Math.abs(camera.targetX - camera.x) < .05) camera.x = camera.targetX;
+      if (Math.abs(camera.targetY - camera.y) < .05) camera.y = camera.targetY;
     } else camera.x = camera.y = 0;
     if (camera.x || camera.y) {
       if (projectedFrom !== pos || oldX !== camera.x || oldY !== camera.y) {
@@ -383,15 +483,26 @@ export function createCoverageMap({$, element, onFeature, onAC, onRoot, onReset}
     ctx.setTransform(pixelWidth / width, 0, 0, pixelHeight / lastHeight, 0, 0);
     ctx.clearRect(0, 0, width, lastHeight);
     ctx.globalAlpha = 1;
-    cachedSky(ctx);
+    cachedSky(ctx, time, ambientLive, camera.x, camera.y);
+
+    const originPoint = pos.get(view.origin);
+    if (originPoint) {
+      drawObservatoryRing(ctx, originPoint, time, ambientLive, view.mode !== "overview");
+    }
+
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     const inspected = hovered || keyboard;
+    const targetInspect = inspected ? 1 : 0;
+    inspectMix = canAnimate ? inspectMix + (targetInspect - inspectMix) * .18 : targetInspect;
+    if (Math.abs(targetInspect - inspectMix) < .01) inspectMix = targetInspect;
+
     let animate = false;
     ctx.save();
     ctx.clip(labelCutouts, "evenodd");
     ctx.globalCompositeOperation = "lighter";
-    for (const {edges, path, color, inheritedColor, from, to} of paths) {
+    for (let sIdx = 0; sIdx < paths.length; sIdx++) {
+      const {edges, path, curves, color, inheritedColor, from, to} = paths[sIdx];
       const edge = edges[0];
       const illuminated = edges.some(litEdge);
       const shared = edge.to.kind === "ac" && edge.to.parents.length > 1;
@@ -400,37 +511,98 @@ export function createCoverageMap({$, element, onFeature, onAC, onRoot, onReset}
       const palette = result && lights[result.light];
       if (illuminated && result?.active) animate = true;
       const traced = inspected && edges.some((e) => e.from === inspected || e.to === inspected);
-      const alpha = (illuminated ? 1 : .17) * (result?.light === "dim" ? .69 : 1)
-        * (inspected && !traced ? .60 : 1);
+      const dimFactor = inspected ? (traced ? 1 : 1 - .58 * inspectMix) : 1 - .58 * inspectMix * 0;
+      const alpha = (illuminated ? 1 : .15) * (result?.light === "dim" ? .70 : 1) * dimFactor;
       const tint = palette?.glow || color;
       const beam = ctx.createLinearGradient(from.x, from.y, to.x, to.y);
-      beam.addColorStop(0, (palette?.glow || inheritedColor) + "be");
-      beam.addColorStop(.23, tint + (traced ? "80" : "47"));
-      beam.addColorStop(.56, tint + (traced ? "79" : "31"));
-      beam.addColorStop(.85, tint + "64");
-      beam.addColorStop(1, (palette?.core || color) + "d9");
+      beam.addColorStop(0, (palette?.glow || inheritedColor) + (major ? "e6" : "c4"));
+      beam.addColorStop(.23, tint + (traced ? "c8" : major ? "82" : "52"));
+      beam.addColorStop(.56, tint + (traced ? "bc" : major ? "68" : "3e"));
+      beam.addColorStop(.85, tint + (traced ? "b4" : major ? "8c" : "6a"));
+      beam.addColorStop(1, (palette?.core || color) + "f0");
       ctx.strokeStyle = beam;
-      const weight = (major ? 1.03 : shared ? .94 : .78) + Math.log2(edges.length) * .16;
-      ctx.globalAlpha = alpha * .13;
-      ctx.lineWidth = weight * 3;
+      const weight = (major ? 1.32 : shared ? 1.05 : .82) + Math.log2(edges.length) * .16;
+      ctx.globalAlpha = alpha * (traced ? .26 : .14);
+      ctx.lineWidth = weight * 3.4;
       ctx.stroke(path);
       ctx.globalAlpha = alpha;
-      ctx.lineWidth = weight * (traced ? 1.36 : 1);
+      ctx.lineWidth = weight * (traced ? 1.55 : 1);
       ctx.stroke(path);
+
+      // Flowing photonic light pulses along illuminated constellation filaments
+      if (ambientLive && illuminated && curves?.length) {
+        const pulseCount = (traced || result?.active) ? 2 : 1;
+        const speed = (traced || result?.active) ? .00046 : (major ? .00022 : .00018);
+        const pulseColor = palette?.core || color;
+        for (let p = 0; p < pulseCount; p++) {
+          const phase = ((time * speed + sIdx * .37 + p * .5) % 1);
+          const edgeFade = Math.sin(phase * Math.PI);
+          const pAlpha = alpha * edgeFade * ((traced || result?.active) ? .82 : major ? .42 : .30);
+          if (pAlpha <= .02) continue;
+          const tailSteps = 4;
+          for (let step = 0; step < tailSteps; step++) {
+            const tt = phase - step * .018;
+            if (tt <= 0 || tt >= 1) continue;
+            const pt = sampleStroke(curves, tt);
+            if (!pt) continue;
+            const falloff = 1 - step / tailSteps;
+            const r = (traced || result?.active ? 2.5 : major ? 1.9 : 1.5) * falloff;
+            ctx.globalAlpha = pAlpha * falloff * falloff;
+            ctx.fillStyle = step === 0 ? "#ffffff" : pulseColor;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
     }
     ctx.restore();
     plot.dataset.activeEdges = String(view.edges.filter(litEdge).length);
     ctx.globalAlpha = 1;
+
+    // Click shockwave ripples
+    if (ripples.length && canAnimate) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ripples = ripples.filter((rip) => {
+        const elapsed = (time - rip.start) / 520;
+        if (elapsed >= 1) return false;
+        const eased = 1 - (1 - Math.max(0, elapsed)) ** 3;
+        const r = 8 + eased * 44;
+        ctx.globalAlpha = (1 - eased) * .55;
+        ctx.strokeStyle = rip.color;
+        ctx.lineWidth = 1.4 * (1 - eased * .5);
+        ctx.beginPath();
+        ctx.arc(rip.x, rip.y, r, 0, Math.PI * 2);
+        ctx.stroke();
+        return true;
+      });
+      ctx.restore();
+    } else if (!canAnimate) {
+      ripples = [];
+    }
+
     const stars = [];
     for (const [node, point] of pos) {
       const result = activity && nodeActivity.get(node);
       if (lit(node) && result?.active) animate = true;
-      stars.push(emitter(node, point, result && lights[result.light], result, {time, motion: canAnimate, axis: axes.get(node),
-        visible: lit(node), highlighted: node === inspected, focused: view.mode !== "overview" && node === view.origin}));
+      const targetBoost = node === inspected ? 1 : 0;
+      const prevBoost = hoverWeights.get(node) || 0;
+      const nextBoost = canAnimate ? prevBoost + (targetBoost - prevBoost) * .22 : targetBoost;
+      const boost = Math.abs(targetBoost - nextBoost) < .01 ? targetBoost : nextBoost;
+      if (boost > 0) hoverWeights.set(node, boost);
+      else hoverWeights.delete(node);
+      if (boost > .02) {
+        drawHoverReticle(ctx, point, (result && lights[result.light]?.core) || node.color || "#9aa8ff", boost, time, ambientLive);
+      }
+      stars.push(emitter(node, point, result && lights[result.light], result, {time, motion: ambientLive, axis: axes.get(node),
+        visible: lit(node), highlighted: node === inspected, hoverBoost: boost,
+        focused: view.mode !== "overview" && node === view.origin}));
     }
     if (drawStars) drawStars(ctx, stars, width, lastHeight);
-    if (transition || (parallax && (camera.x !== camera.targetX || camera.y !== camera.targetY))) redraw();
-    else if (animate && canAnimate && !animationTimer) {
+    if (ambientLive || transition || ripples.length || hoverWeights.size || (parallax && (camera.x !== camera.targetX || camera.y !== camera.targetY))) {
+      redraw();
+    } else if (animate && canAnimate && !animationTimer) {
       animationTimer = setTimeout(() => {
         animationTimer = undefined;
         redraw();
@@ -441,19 +613,31 @@ export function createCoverageMap({$, element, onFeature, onAC, onRoot, onReset}
   function paint(time) {
     frame = 0;
     if (!view || !scroll.clientWidth || !plot.getClientRects().length) return;
+    const nav = scroll.previousElementSibling;
+    const navOverlaid = nav && getComputedStyle(nav).position === "absolute";
+    const navHeight = nav?.offsetHeight || 36;
+    const navSafe = navOverlaid ? (view.mode === "overview" ? 16 : navHeight + 22) : 0;
+    const legend = scroll.nextElementSibling;
+    const legendOverlaid = legend && getComputedStyle(legend).position === "absolute";
+    const legendHeight = legend?.offsetHeight || 34;
+    const legendSafe = legendOverlaid ? legendHeight + 22 : 0;
     const room = Math.max(282, Math.min(1120, Math.floor(window.innerHeight -
-      (scroll.getBoundingClientRect().top + window.scrollY) - (scroll.nextElementSibling?.offsetHeight || 30) - 13)));
+      (scroll.getBoundingClientRect().top + window.scrollY) - (legendOverlaid ? 14 : legendHeight + 13))));
     scroll.style.setProperty("--map-room", room + "px");
     const minimum = minimumWidth(view, branches, desktop.matches);
     plot.style.minWidth = minimum + "px";
     const width = Math.max(scroll.clientWidth, minimum);
+    const layoutRoom = Math.max(240, room - legendSafe - navSafe);
     if (needsLayout || lastRoom !== room || lastWidth !== width) {
       lastWidth = width;
       lastRoom = room;
       needsLayout = false;
-      const layout = placeStars(model, view, branches, width, room, measure, desktop.matches);
+      const layout = placeStars(model, view, branches, width, layoutRoom, measure, desktop.matches);
+      if (navSafe) {
+        for (const p of layout.pos.values()) p.y += navSafe;
+      }
       positions = layout.pos;
-      lastHeight = Math.ceil(layout.height);
+      lastHeight = Math.ceil(layout.height + navSafe + legendSafe);
       plot.style.height = lastHeight + "px";
       if (resetScroll) {
         scroll.scrollTop = 0;
@@ -470,7 +654,7 @@ export function createCoverageMap({$, element, onFeature, onAC, onRoot, onReset}
         transition = {start: time, from};
       } else transition = null;
       previousScreen = null;
-      if (ctx) cachedSky = skyLayer(width, lastHeight, positions.get(view.origin));
+      if (ctx) cachedSky = createCosmos(width, lastHeight, positions.get(view.origin));
     }
     draw(time, width);
   }
@@ -480,8 +664,8 @@ export function createCoverageMap({$, element, onFeature, onAC, onRoot, onReset}
     if (event.pointerType !== "mouse" || motionPreference.matches || !desktop.matches ||
         view?.mode !== "overview" || view.nodes.length > 160) return;
     const box = scroll.getBoundingClientRect();
-    camera.targetX = ((event.clientX - box.left) / box.width - .5) * 10;
-    camera.targetY = ((event.clientY - box.top) / box.height - .5) * 6;
+    camera.targetX = ((event.clientX - box.left) / box.width - .5) * 18;
+    camera.targetY = ((event.clientY - box.top) / box.height - .5) * 11;
     redraw();
   });
   plot.addEventListener("pointerleave", () => { camera.targetX = camera.targetY = 0; redraw(); });

@@ -60,15 +60,19 @@ function core(ctx, star) {
   ctx.restore();
 }
 
-export function emitter(node, point, palette, state, {time, motion, highlighted, focused, visible, axis}) {
+export function emitter(node, point, palette, state, {time, motion, highlighted, hoverBoost = 0, focused, visible, axis}) {
   const profile = opticalProfile(node);
   const dim = state?.light === "dim";
-  const pulse = state?.active && motion ? 1 + .085 * Math.sin(time * .0021 + profile.grain * 7) : 1;
-  const radius = profile.mass * (focused && node.kind !== "root" ? 1.24 : 1) * (dim ? .82 : 1);
-  return {x: point.x, y: point.y, radius, tint: palette?.glow || node.color,
-    white: palette?.core || "#eef3ff", angle: profile.angle, grain: profile.grain, dim, axis,
-    gain: (visible ? 1 : .18) * (dim ? .60 : 1) * (highlighted ? 1.15 : 1) * pulse,
-    bright: !dim && (node.kind === "root" || (node.kind === "feature" && node.children.length >= 3))};
+  const breath = motion ? 1 + .065 * Math.sin(time * .00145 + profile.grain * 11.3) : 1;
+  const activePulse = state?.active && motion ? 1 + .11 * Math.sin(time * .0028 + profile.grain * 7) : 1;
+  const boost = Math.max(hoverBoost, highlighted ? 1 : 0);
+  const exception = !palette && node.kind === "ac" && node.branch === "exception";
+  const radius = profile.mass * (focused && node.kind !== "root" ? 1.28 : 1) * (dim ? .84 : 1.06) * (1 + .22 * boost);
+  const tint = palette?.glow || (exception ? "#f6b84c" : node.color);
+  const white = palette?.core || (exception ? "#fff4dc" : "#f0f5ff");
+  return {x: point.x, y: point.y, radius, tint, white, angle: profile.angle, grain: profile.grain, dim, axis, boost,
+    gain: (visible ? 1 : .16) * (dim ? .62 : 1.05) * (1 + .32 * boost) * breath * activePulse,
+    bright: !dim && (node.kind === "root" || node.kind === "feature" || boost > 0.25)};
 }
 
 export function createStarlight() {
@@ -82,29 +86,30 @@ export function createStarlight() {
     light.setTransform(w / width, 0, 0, h / height, 0, 0);
     light.clearRect(0, 0, width, height);
     light.globalCompositeOperation = "lighter";
-    for (const {x, y, radius, tint, gain, angle, grain, dim, axis} of stars) {
-      const reach = radius * (dim ? 14 : 32);
-      kernel(light, x, y, reach, reach * (.70 + .22 * grain), angle, tint, wing, gain * (dim ? .14 : .33));
+    for (const {x, y, radius, tint, gain, angle, grain, dim, axis, boost} of stars) {
+      const reach = radius * (dim ? 14 : 30 + boost * 8);
+      kernel(light, x, y, reach, reach * (.72 + .22 * grain), angle, tint, wing, gain * (dim ? .14 : .30));
       if (axis != null && !dim) {
         // A broad, low-energy lobe follows the outgoing branches. Neighbouring
         // groups share this light field without introducing additional points.
         const drift = radius * (5 + 3 * grain);
         kernel(light, x + Math.cos(axis) * drift, y + Math.sin(axis) * drift,
-          reach * 1.2, reach * (.42 + .13 * grain), axis, tint, haze, gain * .24);
+          reach * 1.16, reach * (.42 + .12 * grain), axis, tint, haze, gain * .21);
       }
-      kernel(light, x, y, radius * 10.3, radius * 8.7, angle, tint, scatter, gain * .62);
+      kernel(light, x, y, radius * 10.4, radius * 8.8, angle, tint, scatter, gain * .62);
     }
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     ctx.globalAlpha = 1;
     ctx.drawImage(field, 0, 0, width, height);
     for (const star of stars) {
-      const {x, y, radius, tint, white, gain, angle, bright, dim} = star;
+      const {x, y, radius, tint, white, gain, angle, bright, dim, boost} = star;
       if (bright) {
-        kernel(ctx, x, y, radius * 12, radius * .29, angle, white, glint, gain * .46);
-        kernel(ctx, x, y, radius * 4.8, radius * .23, angle + 1.31, white, glint, gain * .24);
+        const spike = 1 + boost * 0.42;
+        kernel(ctx, x, y, radius * 12.8 * spike, radius * .28, angle, white, glint, gain * (.42 + boost * .24));
+        kernel(ctx, x, y, radius * 5.6 * spike, radius * .22, angle + Math.PI / 2, white, glint, gain * (.26 + boost * .18));
       }
-      kernel(ctx, x, y, radius * 5.8, radius * 5.2, angle, white, wing, gain * (dim ? .33 : .80));
+      kernel(ctx, x, y, radius * 6.2, radius * 5.5, angle, white, wing, gain * (dim ? .36 : .86));
       core(ctx, star);
     }
     ctx.restore();
