@@ -1,4 +1,4 @@
-const palette = ["#9fa9ff", "#67ded8", "#f3ba8a", "#a4c585", "#cf9feb", "#93cbfa", "#e7b0c2"];
+const palette = ["#9aa8ff", "#5ce6df", "#f7ba82", "#8fd9a8", "#d49eff", "#7cc7ff", "#f2a6c4"];
 const range = (x, low, high) => Math.min(high, Math.max(low, x));
 
 export function starCatalog(data) {
@@ -233,11 +233,12 @@ function colorOf(edges) {
 
 function segment(from, to, startSlope, endSlope, edges, inheritedColor) {
   const dy = to.y - from.y;
+  const cp1 = {x: from.x + startSlope * dy * .37, y: from.y + dy * .37};
+  const cp2 = {x: to.x - endSlope * dy * .34, y: to.y - dy * .34};
   const path = new Path2D();
   path.moveTo(from.x, from.y);
-  path.bezierCurveTo(from.x + startSlope * dy * .37, from.y + dy * .37,
-    to.x - endSlope * dy * .34, to.y - dy * .34, to.x, to.y);
-  return {from, to, path, edges, color: colorOf(edges), inheritedColor};
+  path.bezierCurveTo(cp1.x, cp1.y, cp2.x, cp2.y, to.x, to.y);
+  return {from, to, path, curves: [{p0: from, cp1, cp2, p3: to}], edges, color: colorOf(edges), inheritedColor};
 }
 
 function fanBranches(edges, start, pos, output) {
@@ -293,11 +294,17 @@ function sharedBranch(edge, origin, end) {
   const dx = end.x - origin.x, dy = end.y - origin.y;
   const side = Math.sign(dx) || 1;
   const fork = {x: origin.x + dx * .85, y: origin.y + Math.min(86, dy * .28)};
+  const cp1 = {x: origin.x + side * 10, y: origin.y + 32};
+  const cp2 = {x: fork.x - side * 13, y: fork.y - 21};
+  const cp3 = {x: fork.x + side * 20, y: fork.y + 39};
+  const cp4 = {x: end.x - side * 33, y: end.y - dy * .23};
   const path = new Path2D();
   path.moveTo(origin.x, origin.y);
-  path.bezierCurveTo(origin.x + side * 10, origin.y + 32, fork.x - side * 13, fork.y - 21, fork.x, fork.y);
-  path.bezierCurveTo(fork.x + side * 20, fork.y + 39, end.x - side * 33, end.y - dy * .23, end.x, end.y);
-  return {from: origin, to: end, path, edges: [edge], color: edge.color, inheritedColor: edge.color};
+  path.bezierCurveTo(cp1.x, cp1.y, cp2.x, cp2.y, fork.x, fork.y);
+  path.bezierCurveTo(cp3.x, cp3.y, cp4.x, cp4.y, end.x, end.y);
+  return {from: origin, to: end, path,
+    curves: [{p0: origin, cp1, cp2, p3: fork}, {p0: fork, cp1: cp3, cp2: cp4, p3: end}],
+    edges: [edge], color: edge.color, inheritedColor: edge.color};
 }
 
 export function branchStrokes(view, pos) {
@@ -309,11 +316,12 @@ export function branchStrokes(view, pos) {
       const trunk = edge.from.kind === "root";
       const route = trunk ? edge.to.route : edge.from.route;
       const drift = Math.sin((route + 1) * 1.93) * Math.min(trunk ? 18 : 11, Math.abs(dy) * .14);
+      const cp1 = {x: from.x + dx * (trunk ? .07 : .23) + drift, y: from.y + dy * .42};
+      const cp2 = {x: to.x - dx * (trunk ? .29 : .34) + drift * .6, y: from.y + dy * .65};
       const path = new Path2D();
       path.moveTo(from.x, from.y);
-      path.bezierCurveTo(from.x + dx * (trunk ? .07 : .23) + drift, from.y + dy * .42,
-        to.x - dx * (trunk ? .29 : .34) + drift * .6, from.y + dy * .65, to.x, to.y);
-      return {from, to, path, edges: [edge], color: edge.color, inheritedColor: edge.color};
+      path.bezierCurveTo(cp1.x, cp1.y, cp2.x, cp2.y, to.x, to.y);
+      return {from, to, path, curves: [{p0: from, cp1, cp2, p3: to}], edges: [edge], color: edge.color, inheritedColor: edge.color};
     });
   }
   for (const edge of view.edges) {
